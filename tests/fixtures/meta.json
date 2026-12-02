@@ -1,19 +1,21 @@
 {
   "fixtureCwd": "/workspace/dsh-unrestricted",
-  "commit": "ca33fd6843b205e279c7ccb6cb73a472c78f5760",
-  "capturedAt": "2026-11-18T11:34:45.082Z",
+  "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "capturedAt": "2026-12-02T21:34:23.281Z",
   "dumps": {
     "standard": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "context:file-reference",
         "tool:pwsh",
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -23,17 +25,16 @@
         "tool:schedule",
         "tool:workflow",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "ui:deliverable-file-references",
         "deployment:persona-suffix"
       ],
       "tools": [
+        "apply_patch",
         "ask_user_question",
         "cordis_inspect",
         "create_goal",
         "edit",
-        "exit_plan_mode",
         "get_goal",
         "glob",
         "grep",
@@ -42,9 +43,6 @@
         "job_output",
         "list_agents",
         "list_subagent_models",
-        "office_convert",
-        "office_recalculate",
-        "office_render",
         "plugin_manager",
         "present",
         "pwsh",
@@ -58,10 +56,6 @@
         "skill",
         "subagent",
         "subagent_fork",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update",
         "todo_write",
         "update_goal",
         "wait_agent",
@@ -70,19 +64,21 @@
         "workflow",
         "write"
       ],
-      "promptBytes": 4998
+      "promptBytes": 5470
     },
     "standard-plan": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "context:file-reference",
         "tool:pwsh",
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -92,17 +88,16 @@
         "tool:schedule",
         "tool:workflow",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "ui:deliverable-file-references",
         "deployment:persona-suffix"
       ],
       "tools": [
+        "apply_patch",
         "ask_user_question",
         "cordis_inspect",
         "create_goal",
         "edit",
-        "exit_plan_mode",
         "get_goal",
         "glob",
         "grep",
@@ -111,9 +106,6 @@
         "job_output",
         "list_agents",
         "list_subagent_models",
-        "office_convert",
-        "office_recalculate",
-        "office_render",
         "plugin_manager",
         "present",
         "pwsh",
@@ -127,10 +119,6 @@
         "skill",
         "subagent",
         "subagent_fork",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update",
         "todo_write",
         "update_goal",
         "wait_agent",
@@ -139,13 +127,14 @@
         "workflow",
         "write"
       ],
-      "promptBytes": 7362
+      "promptBytes": 7956
     },
     "ptc": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "tools:ptc-only",
         "context:file-reference",
@@ -153,6 +142,7 @@
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -161,7 +151,6 @@
         "tool:goal",
         "tool:schedule",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "tools:sdk",
         "ui:deliverable-file-references",
@@ -170,13 +159,14 @@
       "tools": [
         "run_code"
       ],
-      "promptBytes": 60561
+      "promptBytes": 58504
     },
     "ptc-plan": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "tools:ptc-only",
         "context:file-reference",
@@ -184,6 +174,7 @@
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -192,7 +183,6 @@
         "tool:goal",
         "tool:schedule",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "tools:sdk",
         "ui:deliverable-file-references",
@@ -201,19 +191,21 @@
       "tools": [
         "run_code"
       ],
-      "promptBytes": 62925
+      "promptBytes": 60990
     },
     "cordis": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "context:file-reference",
         "tool:pwsh",
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -223,17 +215,16 @@
         "tool:schedule",
         "tool:workflow",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "ui:deliverable-file-references",
         "deployment:persona-suffix"
       ],
       "tools": [
+        "apply_patch",
         "ask_user_question",
         "cordis_inspect",
         "create_goal",
         "edit",
-        "exit_plan_mode",
         "get_goal",
         "glob",
         "grep",
@@ -255,10 +246,6 @@
         "skill",
         "subagent",
         "subagent_fork",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update",
         "todo_write",
         "update_goal",
         "wait_agent",
@@ -267,19 +254,21 @@
         "workflow",
         "write"
       ],
-      "promptBytes": 5051
+      "promptBytes": 5523
     },
     "cordis-plan": {
       "sections": [
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "context:file-reference",
         "tool:pwsh",
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -289,17 +278,16 @@
         "tool:schedule",
         "tool:workflow",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "ui:deliverable-file-references",
         "deployment:persona-suffix"
       ],
       "tools": [
+        "apply_patch",
         "ask_user_question",
         "cordis_inspect",
         "create_goal",
         "edit",
-        "exit_plan_mode",
         "get_goal",
         "glob",
         "grep",
@@ -321,10 +309,6 @@
         "skill",
         "subagent",
         "subagent_fork",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update",
         "todo_write",
         "update_goal",
         "wait_agent",
@@ -333,7 +317,7 @@
         "workflow",
         "write"
       ],
-      "promptBytes": 7415
+      "promptBytes": 8009
     },
     "minimal": {
       "sections": [
@@ -341,11 +325,7 @@
       ],
       "tools": [
         "pwsh",
-        "read_image",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update"
+        "read_image"
       ],
       "promptBytes": 46
     },
@@ -354,12 +334,14 @@
         "harness:identity",
         "deployment:persona-prefix",
         "plan:policy",
+        "plan:status",
         "team:policy",
         "context:file-reference",
         "tool:pwsh",
         "tool:read",
         "tool:write",
         "tool:edit",
+        "tool:apply_patch",
         "tool:glob",
         "tool:grep",
         "tool:jobs",
@@ -369,17 +351,16 @@
         "tool:schedule",
         "tool:workflow",
         "tool:subagent",
-        "tool:subagent_fork",
         "mcp-resource-servers",
         "ui:deliverable-file-references",
         "deployment:persona-suffix"
       ],
       "tools": [
+        "apply_patch",
         "ask_user_question",
         "cordis_inspect",
         "create_goal",
         "edit",
-        "exit_plan_mode",
         "get_goal",
         "glob",
         "grep",
@@ -388,9 +369,6 @@
         "job_output",
         "list_agents",
         "list_subagent_models",
-        "office_convert",
-        "office_recalculate",
-        "office_render",
         "plugin_manager",
         "present",
         "pwsh",
@@ -404,10 +382,6 @@
         "skill",
         "subagent",
         "subagent_fork",
-        "team_task_create",
-        "team_task_get",
-        "team_task_list",
-        "team_task_update",
         "todo_write",
         "update_goal",
         "wait_agent",
@@ -416,7 +390,7 @@
         "workflow",
         "write"
       ],
-      "promptBytes": 4998
+      "promptBytes": 5470
     }
   }
 }

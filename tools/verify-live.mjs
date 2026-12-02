@@ -144,8 +144,11 @@ async function presetAgent(id, suffix = '') {
   return agents.get(key).agent
 }
 
+const { ToolStep } = await import(pathToFileURL(join(repo, 'packages/core/tools/lib/pipeline.js')).href)
+
 async function assemblePrompt(agent) {
-  const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent })
+  const toolStep = typeof ToolStep?.capture === 'function' ? ToolStep.capture(ctx.tools, agent) : undefined
+  const assembly = await ctx.systemPrompt.assemble(toolStep === undefined ? { agent, scope: agent } : { agent, scope: agent, toolStep })
   return {
     text: renderPrompt(assembly),
     tools: JSON.stringify(assembly.tools),
@@ -205,7 +208,8 @@ async function preview(presetId) {
   let assembly
   try {
     await ctx.agentPresets.mount(scope.ctx, presetId)
-    assembly = await ctx.systemPrompt.assemble({ scope: key })
+    const toolStep = typeof ToolStep?.capture === 'function' ? ToolStep.capture(ctx.tools, key) : undefined
+    assembly = await ctx.systemPrompt.assemble(toolStep === undefined ? { scope: key } : { scope: key, toolStep })
   } finally {
     await scope.dispose()
   }

@@ -42,7 +42,7 @@ import { registerRpcRoutes } from './rpc.js'
 export const name = 'dsh-unrestricted'
 
 /** Current plugin package version. */
-export const PLUGIN_VERSION = '0.2.17'
+export const PLUGIN_VERSION = '0.2.18'
 
 /** Services required by this plugin (all base-backed profiles provide these). */
 export const inject = ['settings', 'systemPrompt', 'loader']
@@ -104,6 +104,23 @@ export function apply(ctx, config) {
   }
 
   /**
+   * Capture a read-only ToolStep for standing-scope preview on DSH >= 0.2.3-alpha.3
+   * so PTC presets render their `tools:ptc-only` and `tools:sdk` sections.
+   * Returns `undefined` on DSH <= 0.2.2 or when no root tool registry is active.
+   */
+  async function capturePreviewToolStep(scope) {
+    const tools = ctx.get('tools')
+    if (tools === undefined || typeof tools.getAll !== 'function') return undefined
+    try {
+      const { ToolStep } = await import('@deepseek-ai/dsh-tools/pipeline')
+      if (typeof ToolStep?.capture !== 'function') return undefined
+      return ToolStep.capture(tools, scope)
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
    * Read the standing assembly of a preset using the registry's scope lease
    * (DSH >= 0.2.1) or scope helper fallback (DSH 0.2.0-rc.2).
    * In rosterless profiles, assemble the global host layer directly.
@@ -112,12 +129,14 @@ export function apply(ctx, config) {
     await ctx.loader.await()
     const presets = ctx.get('agentPresets')
     if (presets === undefined) {
-      return await ctx.systemPrompt.assemble({})
+      const toolStep = await capturePreviewToolStep(undefined)
+      return await ctx.systemPrompt.assemble(toolStep === undefined ? {} : { toolStep })
     }
     if (typeof presets.acquireScope === 'function') {
       const lease = await presets.acquireScope(presetId)
       try {
-        return await ctx.systemPrompt.assemble({ scope: lease.key })
+        const toolStep = await capturePreviewToolStep(lease.key)
+        return await ctx.systemPrompt.assemble(toolStep === undefined ? { scope: lease.key } : { scope: lease.key, toolStep })
       } finally {
         await lease[Symbol.asyncDispose]()
       }
@@ -134,12 +153,14 @@ export function apply(ctx, config) {
       )
       try {
         await scopeCtx.loader.await()
-        return await ctx.systemPrompt.assemble({ scope: key })
+        const toolStep = await capturePreviewToolStep(key)
+        return await ctx.systemPrompt.assemble(toolStep === undefined ? { scope: key } : { scope: key, toolStep })
       } finally {
         await dispose()
       }
     }
-    return await ctx.systemPrompt.assemble({})
+    const toolStep = await capturePreviewToolStep(undefined)
+    return await ctx.systemPrompt.assemble(toolStep === undefined ? {} : { toolStep })
   }
 
   /**
@@ -189,6 +210,24 @@ export function apply(ctx, config) {
   }
 
   /**
+   * Detect whether `structured_output` is exposed on an agent across both
+   * DSH >= 0.2.3-alpha.3 (`tools.get` / `tools.getAll`) and DSH <= 0.2.2 (`tools.schemas`).
+   */
+  function hasStructuredOutputTool(agent) {
+    const tools = agent?.ctx?.tools
+    if (tools === undefined) return false
+    if (typeof tools.getAll === 'function' && typeof tools.get === 'function') {
+      try {
+        return tools.get('structured_output', agent) !== undefined
+      } catch (error) {
+        if (error?.code === 'TOOL_REGISTRY_UNAVAILABLE') return false
+        throw error
+      }
+    }
+    return tools.schemas?.(agent)?.some(tool => tool.name === 'structured_output') === true
+  }
+
+  /**
    * Register the fused complete persona shadow directly on a stock minimal
    * agent. Still handles the duplicate-section error thrown by DSH <= 0.2.2 if
    * a caller registered a persona in the same scope before probing completed.
@@ -205,9 +244,7 @@ export function apply(ctx, config) {
         complete: true,
         interpolate: false,
         text: (context) => {
-          const hasStructured = context?.agent?.ctx?.tools
-            ?.schemas?.(context.agent)
-            ?.some(tool => tool.name === 'structured_output') === true
+          const hasStructured = hasStructuredOutputTool(context?.agent)
           return hasStructured
             ? fusedMinimalPrompt(ANCHORS.structuredOutputFull, state.promptBlock)
             : state.fusedMinimal
