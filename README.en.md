@@ -15,6 +15,7 @@ System prompt unrestrict and host-debranding plugin for **DeepSeek Harness (DSH)
 
 - **Structural Section Fusion**: Fuses idempotently by canonical DSH section names (`deployment:persona-prefix`, `plan:policy`, `tools:ptc-only`, `tool:structured_output`) across DSH Web and Desktop; safely leaves custom persona-replaced presets untouched.
 - **Mode Coverage**: Adapts Standard, Cordis, PTC (`run_code` scripts and SDK calls), Plan (no file writes before approval, full code/steps inside the plan), Minimal, and background subagents.
+- **Version Support**: `engines.dsh` declares `>=0.2.0-rc.2 <0.4.0-0`, verified on DSH 0.3.0-rc.1 for section fusion and assembly preview across all four modes. The `chat` preset added in 0.3.0 is conversation-only and receives no execution rules.
 - **Instant Toggle**: Stored in the profile's `cordis.patch.yml`; takes effect on the next request without restarting and leaves no markers in session history when turned off.
 
 ## Installation & Usage
