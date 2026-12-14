@@ -14,7 +14,7 @@ System prompt unrestrict and host-debranding plugin for **DeepSeek Harness (DSH)
 ## How It Works
 
 - **Structural Section Fusion**: Fuses idempotently by canonical DSH section names (`deployment:persona-prefix`, `plan:policy`, `tools:ptc-only`, `tool:structured_output`) across DSH Web and Desktop; safely leaves custom persona-replaced presets untouched.
-- **Mode Coverage**: Adapts Standard, Cordis, PTC (`run_code` scripts and SDK calls), Plan (no file writes before approval, full code/steps inside the plan), Minimal, and background subagents.
+- **Mode Coverage**: Adapts Standard, Chat (DSH 0.3+ built-in chat preset), Cordis, PTC (`run_code` scripts and SDK calls), Plan (no file writes before approval, full code/steps inside the plan), Minimal, and background subagents across DSH `>=0.2.0-rc.2 <0.4.0-0` (gracefully hides `chat` on older hosts without that preset).
 - **Instant Toggle**: Stored in the profile's `cordis.patch.yml`; takes effect on the next request without restarting and leaves no markers in session history when turned off.
 
 ## Installation & Usage
@@ -33,9 +33,9 @@ dsh plugin --profile web remove dsh-unrestricted
 
 Restart `dsh web` or DSH Desktop after installing, then enable both the plugin switch under **Plugins** and **"Enable unrestricted mode"** inside its settings card. Additional card features:
 
-- **Strip Host Brand Identity**: Independently removes `DeepSeek Harness` / `DSH` identity sections and Web GUI checkout context to avoid HTTP `429` client-fingerprinting blocks on third-party proxy routes.
+- **Strip Host Brand Identity**: Independently removes `DeepSeek Harness` / `DSH` identity sections, Chinese DeepSeek brand declarations in Chat mode, and Web GUI checkout context to avoid HTTP `429` client-fingerprinting blocks on third-party proxy routes.
 - **Custom Execution Prompt Editor**: Edit the injected `unrestricted:execution-mode` prompt directly inside the settings card (e.g., tweak sensitive keywords or substitute custom rules) with instant hot-apply on the next request and one-click reset to default.
-- **Mode Coverage & Prompt Preview**: Inspect and copy the full assembled system prompt across Standard, PTC, Cordis, and Minimal modes.
+- **Mode Coverage & Prompt Preview**: Inspect and copy the full assembled system prompt across built-in presets available on the active host (Standard, Chat, PTC, Cordis, and Minimal).
 
 ## Development & Testing
 

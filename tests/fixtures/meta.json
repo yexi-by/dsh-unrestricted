@@ -1,7 +1,7 @@
 {
   "fixtureCwd": "/workspace/dsh-unrestricted",
-  "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
-  "capturedAt": "2026-12-02T21:34:23.281Z",
+  "commit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "capturedAt": "2026-12-14T03:01:42.310Z",
   "dumps": {
     "standard": {
       "sections": [
@@ -129,6 +129,16 @@
       ],
       "promptBytes": 7956
     },
+    "chat": {
+      "sections": [
+        "deployment:persona-prefix"
+      ],
+      "tools": [
+        "web_fetch",
+        "web_search"
+      ],
+      "promptBytes": 53
+    },
     "ptc": {
       "sections": [
         "harness:identity",
@@ -159,7 +169,7 @@
       "tools": [
         "run_code"
       ],
-      "promptBytes": 58504
+      "promptBytes": 59017
     },
     "ptc-plan": {
       "sections": [
@@ -191,7 +201,7 @@
       "tools": [
         "run_code"
       ],
-      "promptBytes": 60990
+      "promptBytes": 61503
     },
     "cordis": {
       "sections": [

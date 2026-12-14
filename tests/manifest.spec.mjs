@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
-test('declares the current client renderer, settings dependencies, and Web + Desktop engine range', () => {
+test('声明当前客户端渲染依赖、双端兼容范围（0.2.x 至 0.3.x）与最新版本号', () => {
   assert.deepEqual(manifest.dsh.client.inject, [
     '@deepseek-ai/dsh-client-connection',
     '@deepseek-ai/dsh-client-locale',
@@ -15,5 +15,6 @@ test('declares the current client renderer, settings dependencies, and Web + Des
   ])
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-  assert.equal(manifest.engines.dsh, '>=0.2.0-rc.2 <0.2.4-0')
+  assert.equal(manifest.engines.dsh, '>=0.2.0-rc.2 <0.4.0-0')
+  assert.equal(manifest.version, '0.2.19')
 })

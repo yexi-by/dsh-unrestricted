@@ -161,20 +161,30 @@ async function withPreset(id, fn) {
   }
 }
 
-for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
+/** 兼容 0.3.0-rc.1（移除 isSeeded 布尔参数）与旧版 childSessionMeta 签名。 */
+function buildChildSessionMeta(parent, childDepth) {
+  return /\bisSeeded\b/.test(String(childSessionMeta))
+    ? childSessionMeta(parent, childDepth, false)
+    : childSessionMeta(parent, childDepth)
+}
+
+const registeredPresetIds = new Set((await ctx.agentPresets.list()).map(item => item.id))
+const presetsToDump = ['standard', 'chat', 'ptc', 'cordis', 'minimal'].filter(id => registeredPresetIds.has(id))
+
+for (const id of presetsToDump) {
   await withPreset(id, async (agent) => {
     await dumpAgent(id, agent)
-    if (id === 'minimal') return
+    if (id === 'minimal' || id === 'chat') return
     agent.session.append('plan/mode', { active: true })
     await dumpAgent(`${id}-plan`, agent)
   })
 }
 
-// A delegated child joins its parent's composition; dump what it assembles.
+// 委派子代理继承父级预设组合，一并采集其组装结果。
 await withPreset('standard', async (parent) => {
   const child = await parent.ctx.agents.create({
     sessionId: SessionId('dump-subagent-standard'),
-    meta: childSessionMeta(parent, 1, false),
+    meta: buildChildSessionMeta(parent, 1),
     agentOptions: { provider: 'deepseek', model: 'deepseek-chat' },
     setup: (agentCtx) => { applyChildComposition(agentCtx, parent, {}) },
   })

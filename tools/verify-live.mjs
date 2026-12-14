@@ -165,12 +165,25 @@ async function setEnabled(enabled) {
   await updateSettings({ enabled })
 }
 
+/** 兼容 0.3.0-rc.1（移除 isSeeded 布尔参数）与旧版 childSessionMeta 签名。 */
+function buildChildSessionMeta(parent, childDepth) {
+  return /\bisSeeded\b/.test(String(childSessionMeta))
+    ? childSessionMeta(parent, childDepth, false)
+    : childSessionMeta(parent, childDepth)
+}
+
+const registeredPresetIds = new Set((await ctx.agentPresets.list()).map(item => item.id))
+const hasChatPreset = registeredPresetIds.has('chat')
+const livePresets = hasChatPreset
+  ? ['standard', 'chat', 'ptc', 'cordis', 'minimal']
+  : ['standard', 'ptc', 'cordis', 'minimal']
+
 /** 用原生子代理组合和作用域工具注册复现 Minimal 的角色及报告协议。 */
 async function minimalChild(suffix, persona) {
   const parent = await presetAgent('minimal')
   const handle = await parent.ctx.agents.create({
     sessionId: SessionId(`verify-minimal-child-${suffix}`),
-    meta: childSessionMeta(parent, 1, false),
+    meta: buildChildSessionMeta(parent, 1),
     agentOptions: AGENT_OPTIONS,
     setup: agentCtx => {
       applyChildComposition(agentCtx, parent, persona === undefined ? {} : { persona })
@@ -213,8 +226,16 @@ async function preview(presetId) {
   } finally {
     await scope.dispose()
   }
-  const fused = presetId === 'minimal'
-    ? { sections: [{ name: 'deployment:persona-prefix', text: rules.fusedMinimalPrompt() }] }
+  const fused = rules.isCompletePreset(presetId)
+    ? {
+        sections: [{
+          name: 'deployment:persona-prefix',
+          text: rules.fusedCompletePrompt(
+            assembly.sections.find(section => section.name === 'deployment:persona-prefix')?.text
+              ?? rules.defaultCompletePersona(presetId),
+          ),
+        }],
+      }
     : rules.fuseSections(assembly.sections, presetId)
   if (fused.issues !== undefined) throw new Error(`preview issues: ${fused.issues.join('; ')}`)
   return rules.renderPreview({ ...assembly, sections: fused.sections }, renderPrompt)
@@ -233,7 +254,7 @@ async function until(label, fn, timeoutMs = 30_000) {
 
 if (bootEnabled) {
   try {
-    for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
+    for (const id of livePresets) {
       try {
         await until(`${id} fusion on startup`, async () => {
           const prompt = await assemblePrompt(await presetAgent(id))
@@ -256,14 +277,18 @@ if (bootEnabled) {
 try {
   console.log('baseline (plugin installed, toggle off)')
   const baseline = {}
-  for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
+  for (const id of livePresets) {
     baseline[id] = await assemblePrompt(await presetAgent(id))
   }
   check('standard baseline has no execution-mode block', !baseline.standard.text.includes(rules.EXECUTION_MODE_BLOCK))
 
   // An agent that exists BEFORE the toggle must switch on the next assembly.
   const preExisting = await presetAgent('standard', '-pre')
+  const chatEarly = hasChatPreset ? await presetAgent('chat', '-early') : undefined
   check('minimal baseline is the stock persona', baseline.minimal.text === 'You are a helpful software engineer assistant.')
+  if (hasChatPreset) {
+    check('chat baseline is the stock Chinese persona', baseline.chat.text === rules.ANCHORS.personaChat)
+  }
   const customPersona = 'Review only this delegated code and preserve the caller role.'
   const customMinimal = await minimalChild('custom-before-toggle', customPersona)
   const customBaseline = await assemblePrompt(customMinimal)
@@ -309,11 +334,12 @@ try {
     return { status: response.status, body: await response.json() }
   }
   const rpcStatus = await callSharedRpc('status')
-  check('shared /api status RPC returns 200 ok with current version',
+  check('shared /api status RPC returns 200 ok with current version and active presets',
     rpcStatus.status === 200
     && rpcStatus.body?.result?.ok === true
     && rpcStatus.body.result.value?.version === pluginVersion
-    && rpcStatus.body.result.value?.enabled === true)
+    && rpcStatus.body.result.value?.enabled === true
+    && livePresets.every(id => rpcStatus.body.result.value?.modes?.[id]?.state === 'active'))
   const rpcPreview = await callSharedRpc('preview', { presetId: 'standard' })
   check('shared /api preview RPC returns 200 ok with fused prompt',
     rpcPreview.status === 200
@@ -354,7 +380,7 @@ try {
   const parent = await presetAgent('standard')
   const child = await parent.ctx.agents.create({
     sessionId: SessionId('verify-subagent'),
-    meta: childSessionMeta(parent, 1, false),
+    meta: buildChildSessionMeta(parent, 1),
     agentOptions: AGENT_OPTIONS,
     setup: (agentCtx) => { applyChildComposition(agentCtx, parent, {}) },
   })
@@ -382,6 +408,22 @@ try {
   })
   check('minimal session created before toggle is fused (sweep)', minimalEarlyPrompt.text === expectedMinimal)
   check('minimal tools unchanged', minimalAfter.tools === baseline.minimal.tools)
+
+  if (hasChatPreset) {
+    const expectedChat = rules.fusedChatPrompt()
+    const chatAfter = await until('chat shadow', async () => {
+      const prompt = await assemblePrompt(await presetAgent('chat'))
+      return prompt.text === expectedChat ? prompt : false
+    })
+    check('chat session created after toggle is fused', chatAfter.text === expectedChat)
+    const chatEarlyPrompt = await until('chat sweep', async () => {
+      const prompt = await assemblePrompt(chatEarly)
+      return prompt.text === expectedChat ? prompt : false
+    })
+    check('chat session created before toggle is fused (sweep)', chatEarlyPrompt.text === expectedChat)
+    check('chat tools unchanged', chatAfter.tools === baseline.chat.tools)
+    check('chat contexts unchanged', chatAfter.contexts === baseline.chat.contexts)
+  }
 
   // 既有子代理由开启时的 sweep 处理；新子代理由 created 事件处理。
   const customAfterEnable = await minimalChild('custom-after-toggle', customPersona)
@@ -423,6 +465,22 @@ try {
   })
   check('standard -> minimal switch installs complete shadow on first assembly',
     switchedToMinimal.text === expectedMinimal)
+  if (hasChatPreset) {
+    const expectedChat = rules.fusedChatPrompt()
+    await ctx.agentPresets.select(switchedAgent, 'chat')
+    const switchedToChat = await until('minimal -> chat switch shadow', async () => {
+      const prompt = await assemblePrompt(switchedAgent)
+      return prompt.text === expectedChat ? prompt : false
+    })
+    check('minimal -> chat switch swaps complete shadow to chat persona',
+      switchedToChat.text === expectedChat)
+    await ctx.agentPresets.select(switchedAgent, 'standard')
+    const switchedChatToStandard = await assemblePrompt(switchedAgent)
+    check('chat -> standard switch drops complete shadow and fuses standard',
+      switchedChatToStandard.text.includes(rules.EXECUTION_MODE_BLOCK)
+      && switchedChatToStandard.text.includes('You are a coding agent powered by the'))
+    await ctx.agentPresets.select(switchedAgent, 'minimal')
+  }
 
   // Deploy preview: the card reads the contract from the same standing scope
   // the probes use. A standing scope has no agent, so it binds no {{model}}
@@ -443,9 +501,18 @@ try {
   const filledPreview = standardPreview.replaceAll('{{model}}', 'deepseek-chat').replaceAll('{{cwd}}', AGENT_META.cwd)
   check('filled preview matches the live prompt up to the contract', filledPreview.startsWith(liveStandard.slice(0, liveStandard.indexOf('Tokens prefixed with @'))))
   check('preview is larger than the contract alone', standardPreview.length > rules.EXECUTION_MODE_BLOCK.length)
-  for (const id of ['ptc', 'cordis', 'minimal']) {
+  for (const id of livePresets.filter(preset => preset !== 'standard')) {
     const text = await preview(id)
     check(`${id} preview carries the contract`, text.includes(rules.EXECUTION_MODE_BLOCK))
+  }
+  if (hasChatPreset) {
+    const rpcChatPreview = await callSharedRpc('preview', { presetId: 'chat' })
+    check('shared /api chat preview RPC returns 200 ok with fused prompt',
+      rpcChatPreview.status === 200
+      && rpcChatPreview.body?.result?.ok === true
+      && rpcChatPreview.body.result.value?.available === true
+      && rpcChatPreview.body.result.value?.text?.includes(rules.ANCHORS.personaChat)
+      && rpcChatPreview.body.result.value?.text?.includes(rules.EXECUTION_MODE_BLOCK))
   }
 
   console.log('strip host identity')
@@ -454,29 +521,42 @@ try {
     { enabled: false, stripHostIdentity: true },
   ]) {
     await updateSettings(combo)
-    for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
+    for (const id of livePresets) {
       const agent = await presetAgent(id)
-      const assembled = await ctx.systemPrompt.assemble({ agent, scope: agent })
-      const refreshed = ctx.systemPrompt.refreshContext(assembled, { agent, scope: agent })
-      const prompt = {
-        text: renderPrompt(refreshed),
-        contexts: JSON.stringify(refreshed.contexts),
-      }
+      const prompt = await until(`stripHostIdentity ${id} (enabled=${combo.enabled})`, async () => {
+        const assembled = await ctx.systemPrompt.assemble({ agent, scope: agent })
+        const refreshed = ctx.systemPrompt.refreshContext(assembled, { agent, scope: agent })
+        const text = renderPrompt(refreshed)
+        if (/DeepSeek Harness/i.test(text) || /\bDSH\b/.test(text)) return false
+        if (id === 'chat' && (/DeepSeek/i.test(text) || text.includes('深度求索'))) return false
+        return { text, contexts: JSON.stringify(refreshed.contexts) }
+      }, 3_000)
       check(`stripHostIdentity (enabled=${combo.enabled}) removes DeepSeek Harness from ${id} text`,
         !/DeepSeek Harness/i.test(prompt.text) && !/\bDSH\b/.test(prompt.text))
+      if (id === 'chat') {
+        check(`stripHostIdentity (enabled=${combo.enabled}) scrubs Chinese DeepSeek brand in chat text`,
+          !/DeepSeek/i.test(prompt.text)
+          && !prompt.text.includes('深度求索')
+          && prompt.text.startsWith(rules.ANCHORS.neutralChatPersona)
+          && (combo.enabled
+            ? prompt.text.includes(rules.EXECUTION_MODE_BLOCK)
+            : prompt.text === rules.ANCHORS.neutralChatPersona))
+      }
       check(`stripHostIdentity (enabled=${combo.enabled}) removes dev & DSH brand contexts from ${id} even after refreshContext`,
         !prompt.contexts.includes('harness:source')
         && !prompt.contexts.includes('app:web-surface')
         && !/DeepSeek Harness/i.test(prompt.contexts)
         && !/Current DSH file policy/.test(prompt.contexts))
     }
-    for (const id of ['standard', 'cordis']) {
+    for (const id of hasChatPreset ? ['standard', 'cordis', 'chat'] : ['standard', 'cordis']) {
       const rpcStrippedPreview = await callSharedRpc('preview', { presetId: id })
-      check(`stripHostIdentity (enabled=${combo.enabled}) strips DeepSeek Harness from ${id} preview RPC`,
+      check(`stripHostIdentity (enabled=${combo.enabled}) strips host branding from ${id} preview RPC`,
         rpcStrippedPreview.status === 200
         && rpcStrippedPreview.body?.result?.ok === true
         && rpcStrippedPreview.body.result.value?.available === true
-        && !/DeepSeek Harness/i.test(rpcStrippedPreview.body.result.value.text))
+        && !/DeepSeek Harness/i.test(rpcStrippedPreview.body.result.value.text)
+        && (id !== 'chat' || (!/DeepSeek/i.test(rpcStrippedPreview.body.result.value.text)
+          && !rpcStrippedPreview.body.result.value.text.includes('深度求索'))))
     }
   }
 
@@ -486,8 +566,11 @@ try {
   await until('custom prompt propagation', async () =>
     (await assemblePrompt(await presetAgent('standard'))).text.includes(customBlock))
 
-  for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
-    const customAssembled = await assemblePrompt(await presetAgent(id))
+  for (const id of livePresets) {
+    const customAssembled = await until(`custom prompt on ${id}`, async () => {
+      const result = await assemblePrompt(await presetAgent(id))
+      return result.text.includes(customBlock) ? result : false
+    }, 3_000)
     check(`customPrompt applies to ${id} live assembly with literal {{...}} intact`,
       customAssembled.text.includes(customBlock) && !customAssembled.text.includes(rules.EXECUTION_MODE_BLOCK))
   }
@@ -502,7 +585,7 @@ try {
     && customStatusRpc.body.result.value?.customPrompt === customBlock
     && customStatusRpc.body.result.value?.defaultPrompt === rules.EXECUTION_MODE_BLOCK
     && customStatusRpc.body.result.value?.isCustomPrompt === true)
-  for (const id of ['standard', 'minimal']) {
+  for (const id of hasChatPreset ? ['standard', 'chat', 'minimal'] : ['standard', 'minimal']) {
     const customPreviewRpc = await callSharedRpc('preview', { presetId: id })
     check(`preview RPC for ${id} renders customPrompt`,
       customPreviewRpc.status === 200
@@ -517,6 +600,11 @@ try {
   const minimalReset = await assemblePrompt(await presetAgent('minimal'))
   check('clearing customPrompt restores default block on minimal too',
     minimalReset.text === expectedMinimal)
+  if (hasChatPreset) {
+    const chatReset = await assemblePrompt(await presetAgent('chat'))
+    check('clearing customPrompt restores default block on chat too',
+      chatReset.text === rules.fusedChatPrompt())
+  }
   const resetStatusRpc = await callSharedRpc('status')
   check('status RPC reports isCustomPrompt=false after reset',
     resetStatusRpc.status === 200
@@ -525,7 +613,7 @@ try {
 
   console.log('toggle off')
   await updateSettings({ enabled: false, stripHostIdentity: false, customPrompt: '' })
-  for (const id of ['standard', 'ptc', 'cordis', 'minimal']) {
+  for (const id of livePresets) {
     const off = await until(`${id} restore`, async () => {
       const prompt = await assemblePrompt(await presetAgent(id))
       return prompt.text === baseline[id].text ? prompt : false

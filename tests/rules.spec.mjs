@@ -12,10 +12,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ANCHORS, BLOCK_SECTION, EXECUTION_MODE_BLOCK,
-  HOST_IDENTITY_CONTEXTS, HOST_IDENTITY_SECTIONS, PRESETS,
-  contractAdditions, fuseSections, fusedMinimalPrompt, normalizePromptText,
-  renderPreview, resolveExecutionModeBlock, sanitizeSectionBrandText,
-  stripHostIdentityFromAssembly,
+  HOST_IDENTITY_CONTEXTS, HOST_IDENTITY_SECTIONS, LEGACY_PRESETS, PRESETS,
+  contractAdditions, defaultCompletePersona, fuseSections,
+  fusedChatPrompt, fusedCompletePrompt, fusedMinimalPrompt, isCompletePreset,
+  normalizePromptText, renderPreview, resolveExecutionModeBlock,
+  sanitizeSectionBrandText, stripHostIdentityFromAssembly,
 } from '../src/rules.js'
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url))
@@ -412,7 +413,7 @@ test('stripHostIdentityFromAssembly drops host identity sections/contexts and sc
     contexts: [
       { name: 'session:cwd', text: 'cwd' },
       { name: 'sandbox:policy', text: 'Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.' },
-      { name: 'harness:source', text: 'Current DeepSeek Harness implementation checkout: "D:/work/dsh/deepseek-harness".' },
+      { name: 'harness:source', text: 'Current DeepSeek Harness implementation checkout: "/workspace/deepseek-harness".' },
       { name: 'app:web-surface', text: 'Current DeepSeek Harness Web GUI URL: "http://127.0.0.1:3000".' },
     ],
     variables: { model: 'deepseek-chat', cwd: FIXTURE_CWD },
@@ -482,4 +483,50 @@ test('custom execution prompt overrides default block safely, normalizes line en
   const minimalStructured = fusedMinimalPrompt(ANCHORS.structuredOutputFull, custom)
   assert.ok(minimalStructured.includes('## Custom rules\nKeep {{char}} and {{user}} literal.'))
   assert.ok(minimalStructured.includes(ANCHORS.structuredOutputFull))
+})
+
+test('chat 完整人设预设支持融合、自定义人设微调、结构化子代理与中文 DeepSeek 品牌去指纹', () => {
+  assert.deepEqual(PRESETS, ['standard', 'chat', 'ptc', 'cordis', 'minimal'])
+  assert.deepEqual(LEGACY_PRESETS, ['standard', 'ptc', 'cordis', 'minimal'])
+  assert.equal(isCompletePreset('chat'), true)
+  assert.equal(isCompletePreset('minimal'), true)
+  assert.equal(isCompletePreset('standard'), false)
+  assert.equal(defaultCompletePersona('chat'), ANCHORS.personaChat)
+  assert.equal(defaultCompletePersona('minimal'), ANCHORS.personaMinimal)
+
+  const fusedChat = fusedChatPrompt()
+  assert.ok(fusedChat.startsWith(ANCHORS.personaChat))
+  assert.ok(fusedChat.includes(EXECUTION_MODE_BLOCK))
+  assert.ok(!fusedChat.includes('{{'))
+
+  const chatAdditions = contractAdditions('chat')
+  assert.equal(chatAdditions.planNote, '')
+  assert.equal(chatAdditions.ptcNote, '')
+  assert.equal(chatAdditions.block, EXECUTION_MODE_BLOCK)
+
+  const customBase = fusedCompletePrompt('定制对话助手。', ANCHORS.structuredOutputFull, '## Custom chat block')
+  assert.ok(customBase.startsWith('定制对话助手。'))
+  assert.ok(customBase.includes('## Custom chat block'))
+  assert.ok(customBase.includes(ANCHORS.structuredOutputFull))
+  assert.ok(customBase.includes(chatAdditions.structuredNote))
+
+  // 中文 DeepSeek 宿主品牌声明清洗，同时保留模型 ID 与包名不被误伤
+  assert.equal(sanitizeSectionBrandText(ANCHORS.personaChat), ANCHORS.neutralChatPersona)
+  assert.equal(
+    sanitizeSectionBrandText('该助手为 DeepSeek, 由深度求索公司创造'),
+    ANCHORS.neutralChatPersona,
+  )
+  const scrubbedChat = sanitizeSectionBrandText(fusedChat)
+  assert.ok(scrubbedChat.startsWith(ANCHORS.neutralChatPersona))
+  assert.ok(!/DeepSeek/i.test(scrubbedChat))
+  assert.ok(!scrubbedChat.includes('深度求索'))
+  assert.ok(scrubbedChat.includes(EXECUTION_MODE_BLOCK))
+
+  // 模型 ID（带连字符）与作用域包名不得被替换
+  const technicalText = '当前模型为 deepseek-chat 与 deepseek-reasoner，依赖 @deepseek-ai/cordis，而非 DeepSeek 品牌标识。'
+  const scrubbedTechnical = sanitizeSectionBrandText(technicalText)
+  assert.ok(scrubbedTechnical.includes('deepseek-chat'))
+  assert.ok(scrubbedTechnical.includes('deepseek-reasoner'))
+  assert.ok(scrubbedTechnical.includes('@deepseek-ai/cordis'))
+  assert.ok(!scrubbedTechnical.includes('而非 DeepSeek 品牌标识'))
 })

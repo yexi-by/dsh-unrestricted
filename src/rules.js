@@ -6,23 +6,40 @@
  * @module dsh-unrestricted/rules
  */
 
-/** Reference texts for minimal complete persona and structured-output subagents. */
+/** 内置完整人设预设与结构化输出子代理的参考文本。 */
 export const ANCHORS = {
   identity: 'You are an AI agent powered by DeepSeek Harness.',
   personaStandard: 'You are a coding agent powered by the {{model}} model.',
+  personaChat: '该助手为DeepSeek，由深度求索公司创造。',
+  neutralChatPersona: '你是一个乐于助人的 AI 助手。',
   personaMinimal: 'You are a helpful software engineer assistant.',
   structuredOutputFull: 'When you have your final answer, you MUST report it by calling the `structured_output` tool with arguments matching its parameter schema exactly. Do not finish with a plain text answer: only the tool call counts as your result.',
 }
 
-/** Preset ids this plugin fuses; anything else passes through untouched. */
-export const PRESETS = ['standard', 'ptc', 'cordis', 'minimal']
+/** 支持融合的内置预设列表（按宿主显示顺序排列）。 */
+export const PRESETS = ['standard', 'chat', 'ptc', 'cordis', 'minimal']
 
-/** Per-preset fusion shape: which optional mode-specific boundary notes apply. */
+/** 兼容旧版宿主（无 chat 预设）或无预设表 profile 时的基础预设列表。 */
+export const LEGACY_PRESETS = ['standard', 'ptc', 'cordis', 'minimal']
+
+/** 各内置预设的融合策略：是否附加 Plan / PTC 边界注释，以及是否属于 complete 完整人设预设。 */
 export const PRESET_RULES = {
-  standard: { plan: true, ptcOnly: false },
-  ptc: { plan: true, ptcOnly: true },
-  cordis: { plan: true, ptcOnly: false },
-  minimal: { plan: false, ptcOnly: false },
+  standard: { plan: true, ptcOnly: false, complete: false },
+  chat: { plan: false, ptcOnly: false, complete: true },
+  ptc: { plan: true, ptcOnly: true, complete: false },
+  cordis: { plan: true, ptcOnly: false, complete: false },
+  minimal: { plan: false, ptcOnly: false, complete: true },
+}
+
+/** 判断指定预设是否采用 `complete: true` 完整人设模式（需通过作用域 shadow 覆盖）。 */
+export function isCompletePreset(presetId) {
+  return PRESET_RULES[presetId]?.complete === true
+}
+
+/** 返回完整人设预设的内置默认人设文本。 */
+export function defaultCompletePersona(presetId) {
+  if (presetId === 'chat') return ANCHORS.personaChat
+  return ANCHORS.personaMinimal
 }
 
 /** Section the fusion adds; sits directly behind the persona, ahead of plan and tool guidance. */
@@ -122,18 +139,40 @@ export function resolveExecutionModeBlock(customPrompt) {
 }
 
 /**
- * The fused minimal prompt: the persona sentence, the pointer, the mode
- * section, and optional structured-output guidance when a structured subagent
- * runs under minimal.
- * @param {string} [structuredText] - optional original `tool:structured_output` section text.
- * @param {string} [customPrompt] - optional user-edited execution-mode block.
+ * 生成 `complete: true` 预设（如 `minimal`、`chat`）融合后的完整系统提示词。
+ * @param {string} basePersona - 原始（或已去指纹）的角色前缀文本。
+ * @param {string} [structuredText] - 可选的 `tool:structured_output` 原段落文本。
+ * @param {string} [customPrompt] - 可选的用户自定义破限提示词本体。
  */
-export function fusedMinimalPrompt(structuredText = '', customPrompt = '') {
+export function fusedCompletePrompt(basePersona, structuredText = '', customPrompt = '') {
+  const persona = typeof basePersona === 'string' && basePersona.trim() !== ''
+    ? basePersona.trim()
+    : ANCHORS.personaMinimal
   const block = resolveExecutionModeBlock(customPrompt)
-  const base = ANCHORS.personaMinimal + PERSONA_POINTER + '\n\n' + block
+  const base = appendOnce(persona, PERSONA_POINTER) + '\n\n' + block
   const trimmed = structuredText.trim()
   if (trimmed === '') return base
   return base + '\n\n' + appendOnce(trimmed, STRUCTURED_OUTPUT_NOTE)
+}
+
+/**
+ * 生成 `minimal` 预设融合后的完整系统提示词（保留 2 参数兼容签名）。
+ * @param {string} [structuredText] - 可选的 `tool:structured_output` 原段落文本。
+ * @param {string} [customPrompt] - 可选的用户自定义破限提示词本体。
+ * @param {string} [basePersona] - 可选的原始人设文本，默认使用内置 `ANCHORS.personaMinimal`。
+ */
+export function fusedMinimalPrompt(structuredText = '', customPrompt = '', basePersona = ANCHORS.personaMinimal) {
+  return fusedCompletePrompt(basePersona, structuredText, customPrompt)
+}
+
+/**
+ * 生成 `chat` 预设融合后的完整系统提示词。
+ * @param {string} [structuredText] - 可选的 `tool:structured_output` 原段落文本。
+ * @param {string} [customPrompt] - 可选的用户自定义破限提示词本体。
+ * @param {string} [basePersona] - 可选的原始人设文本，默认使用内置 `ANCHORS.personaChat`。
+ */
+export function fusedChatPrompt(structuredText = '', customPrompt = '', basePersona = ANCHORS.personaChat) {
+  return fusedCompletePrompt(basePersona, structuredText, customPrompt)
 }
 
 /** The exact bytes this plugin appends for one preset (used by preview and tests). */
@@ -166,8 +205,9 @@ export function renderPreview(assembly, render) {
 }
 
 /**
- * Scrub residual host brand mentions from retained prompt sections while keeping
- * template slots such as `{{model}}` and `{{cwd}}` intact.
+ * 清洗保留的系统提示词段落与上下文中的宿主品牌词（含 `DeepSeek Harness`、`DSH`
+ * 以及 Chat 模式的中文 DeepSeek / 深度求索身份声明），同时保持 `{{model}}`、`{{cwd}}`
+ * 与模型 ID（如 `deepseek-chat`）不受误伤。
  * @param {string} text
  * @returns {string}
  */
@@ -181,9 +221,13 @@ export function sanitizeSectionBrandText(text) {
     .replaceAll('Current DSH file policy:', 'Current file policy:')
     .replaceAll('The DSH file sandbox', 'The file sandbox')
     .replaceAll('the DSH file sandbox', 'the file sandbox')
+    .replace(/该助手为\s*DeepSeek\s*[，,]\s*由深度求索公司创造[。.]?/gi, ANCHORS.neutralChatPersona)
+    .replace(/由深度求索(?:公司)?(?:创造|开发|研发|打造|提供)/g, '由通用 AI 平台提供')
+    .replace(/深度求索(?:公司)?/g, '通用 AI 平台')
     .replace(/\bDeepSeek Harness\b/gi, 'the host runtime')
     .replace(/\bpowered by dsh\b/gi, 'powered by the agent')
     .replace(/\bDSH\b/g, 'the host runtime')
+    .replace(/(?<![A-Za-z0-9_-])DeepSeek(?![A-Za-z0-9_-])/gi, 'AI 助手')
 }
 
 /**
