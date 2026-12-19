@@ -35,7 +35,7 @@ import { registerRpcRoutes } from './rpc.js'
 export const name = 'dsh-unrestricted'
 
 /** 当前插件版本号（与 package.json 保持一致）。 */
-export const PLUGIN_VERSION = '0.2.19'
+export const PLUGIN_VERSION = '0.2.20'
 
 /** 必需宿主服务。 */
 export const inject = ['settings', 'systemPrompt', 'loader']

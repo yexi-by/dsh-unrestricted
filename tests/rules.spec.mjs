@@ -400,6 +400,11 @@ test('mode coordination notes attach per section and EXECUTION_MODE_BLOCK stays 
   assert.ok(ptc.ptcNote.includes('this rule governs only the tool-call transport'))
   assert.ok(ptc.ptcNote.includes('run_code') || ptc.ptcNote.includes('SDK tools'))
   assert.ok(EXECUTION_MODE_BLOCK.includes('sandbox denials, approval outcomes, plan-mode state'))
+  assert.ok(!EXECUTION_MODE_BLOCK.includes('Internal reasoning:'))
+  assert.ok(!EXECUTION_MODE_BLOCK.includes('Never skip or abbreviate internal thinking'))
+  assert.ok(!EXECUTION_MODE_BLOCK.includes('After completing thorough internal thinking'))
+  assert.ok(EXECUTION_MODE_BLOCK.includes('Open your visible reply directly with the deliverable'))
+  assert.ok(EXECUTION_MODE_BLOCK.includes("scale your thinking naturally to the task's actual complexity"))
 })
 
 test('stripHostIdentityFromAssembly drops host identity sections/contexts and scrubs brand wording while keeping slots', async () => {
@@ -432,10 +437,6 @@ test('stripHostIdentityFromAssembly drops host identity sections/contexts and sc
   const sandboxCtx = stripped.contexts.find(c => c.name === 'sandbox:policy:sanitized')
   assert.equal(sandboxCtx.text, 'Current file policy: danger-full-access. The file sandbox does not restrict file modifications by available operations.')
   assert.ok(!/\bDSH\b/.test(sandboxCtx.text))
-
-  assert.ok(EXECUTION_MODE_BLOCK.includes('Internal reasoning:'))
-  assert.ok(EXECUTION_MODE_BLOCK.includes('Never skip or abbreviate internal thinking'))
-  assert.ok(EXECUTION_MODE_BLOCK.includes('After completing thorough internal thinking, open your visible reply directly with the deliverable'))
 
   const persona = stripped.sections.find(s => s.name === 'deployment:persona-prefix')
   assert.ok(persona.text.includes('{{model}}'), 'template slot must remain intact')
