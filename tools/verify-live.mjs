@@ -63,6 +63,40 @@ appBoot.initProfile(profileDir, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-
 const rootConfig = join(profileDir, 'cordis.yml')
 await writeFile(rootConfig, '[]\n')
 
+/** 递归收集 bundle 补丁中声明的条目 ID，避免对旧版宿主不存在的条目写入无效覆盖。 */
+function collectPatchIds(patches) {
+  const ids = new Set()
+  const visit = (list) => {
+    if (!Array.isArray(list)) return
+    for (const item of list) {
+      if (item === null || typeof item !== 'object') continue
+      if (typeof item.id === 'string') ids.add(item.id)
+      if (Array.isArray(item.insert)) visit(item.insert)
+      if (Array.isArray(item.config)) visit(item.config)
+    }
+  }
+  visit(patches)
+  return ids
+}
+
+const installAnchor = join(repo, 'apps/cli/package.json')
+const profile = {
+  name: 'spec', dir: profileDir, layers: [],
+  patchPath: join(profileDir, 'cordis.patch.yml'), patches: [],
+  skippedBundles: [],
+}
+const resolution = await appBoot.createRuntimeResolution({ installAnchor, home, profile })
+const webDir = join(repo, 'packages/bundle/web-app')
+const webManifest = JSON.parse(await readFile(join(webDir, 'package.json'), 'utf8'))
+const webPatches = appBoot.bundlePatchPaths(webDir, webManifest.dsh.bundle)
+  .flatMap(path => appBoot.loadOverlayPatches('dsh-test', path))
+const bundlePatches = [
+  ...appBoot.loadOverlayPatches('dsh-test', join(repo, 'packages/bundle/base/cordis.patch.yml')),
+  ...webPatches,
+  ...appBoot.loadOverlayPatches('dsh-unrestricted', join(pluginDir, 'cordis.patch.yml')),
+]
+const patchIds = collectPatchIds(bundlePatches)
+
 const overrides = [
   { id: 'storage-json', config: { root: join(home, 'storages') } },
   { id: 'session-persistence-jsonl', config: { root: join(home, 'sessions') } },
@@ -87,26 +121,13 @@ const overrides = [
     },
   },
 ]
+// 按需禁用桌面控制（CUA）条目，避免测试启动触发原生构建并与运行中的 dsh web 发生文件锁冲突。
+if (patchIds.has('ui-cua')) overrides.push({ id: 'ui-cua', disabled: true })
+if (patchIds.has('cua-runtime')) overrides.push({ id: 'cua-runtime', disabled: true })
+else if (patchIds.has('cua-windows')) overrides.push({ id: 'cua-windows', disabled: true })
 if (bootEnabled) overrides.push({ id: 'unrestricted', config: { enabled: true } })
 const overridesPath = join(home, 'verify-overrides.yml')
 await writeFile(overridesPath, `${JSON.stringify(overrides, null, 2)}\n`)
-
-const installAnchor = join(repo, 'apps/cli/package.json')
-const profile = {
-  name: 'spec', dir: profileDir, layers: [],
-  patchPath: join(profileDir, 'cordis.patch.yml'), patches: [],
-  skippedBundles: [],
-}
-const resolution = await appBoot.createRuntimeResolution({ installAnchor, home, profile })
-const webDir = join(repo, 'packages/bundle/web-app')
-const webManifest = JSON.parse(await readFile(join(webDir, 'package.json'), 'utf8'))
-const webPatches = appBoot.bundlePatchPaths(webDir, webManifest.dsh.bundle)
-  .flatMap(path => appBoot.loadOverlayPatches('dsh-test', path))
-const bundlePatches = [
-  ...appBoot.loadOverlayPatches('dsh-test', join(repo, 'packages/bundle/base/cordis.patch.yml')),
-  ...webPatches,
-  ...appBoot.loadOverlayPatches('dsh-unrestricted', join(pluginDir, 'cordis.patch.yml')),
-]
 const ctx = await appBoot.boot('dsh-test', rootConfig, [...bundlePatches, ...overrides], async (bootCtx) => {
   bootCtx.provide('profileContext', {
     name: 'spec', dir: profileDir, patchPath: profile.patchPath,
@@ -196,9 +217,10 @@ async function minimalChild(suffix, persona) {
         output: { schema: { type: 'object', properties: {}, additionalProperties: false }, render: () => [] },
         execute: async () => { throw new Error('This assembly check must not execute a tool') },
       })
+      // DSH 0.3.0-rc.4 起移除了内置 STRUCTURED_OUTPUT 排序键，使用数值 2950 兼容新旧宿主。
       agentCtx.systemPrompt.section({
         name: 'tool:structured_output',
-        order: agentCtx.systemPrompt.getSectionOrder('STRUCTURED_OUTPUT'),
+        order: agentCtx.systemPrompt.getSectionOrder('STRUCTURED_OUTPUT') ?? 2950,
         text: rules.ANCHORS.structuredOutputFull,
       })
     },

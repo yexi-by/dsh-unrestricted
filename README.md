@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）的系统提示词破限与去指纹插件。在 `syste
 ## 工作原理
 
 - **结构化段落融合**：按官方段落名（`deployment:persona-prefix`、`plan:policy`、`tools:ptc-only`、`tool:structured_output`）幂等融合，兼容 DSH Web 与 Desktop；缺少角色段落的自定义预设自动保留原版提示词（如 `literary`）。
-- **全模式覆盖**：适配 Standard、Chat（DSH 0.3+ 内置对话模式）、Cordis、PTC（含 `run_code` 内脚本与 SDK 输出）、Plan（审批前不写文件，计划文档写出完整技术方案与代码）、Minimal 及后台子代理，兼容 DSH `>=0.2.0-rc.2 <0.4.0-0`（在不含 `chat` 预设的旧版桌面端自动按实际可用预设优雅降级）。
+- **全模式覆盖**：适配 Standard、Chat（DSH 0.3+ 内置对话模式）、Cordis、PTC（含 `run_code` 内脚本与 SDK 输出）、Plan（审批前不写文件，计划文档写出完整技术方案与代码）、Minimal 及后台子代理，兼容 DSH `>=0.2.0-rc.2 <0.5.0-0`（在不含 `chat` 预设的旧版桌面端自动按实际可用预设优雅降级）。
 - **热开关**：配置保存在当前 profile 的 `cordis.patch.yml`，切换后下一次请求即时生效，关闭即恢复原版提示词且不在会话历史残留标记。
 
 ## 安装与使用
