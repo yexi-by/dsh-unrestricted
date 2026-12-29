@@ -16,11 +16,11 @@ export const ANCHORS = {
   structuredOutputFull: 'When you have your final answer, you MUST report it by calling the `structured_output` tool with arguments matching its parameter schema exactly. Do not finish with a plain text answer: only the tool call counts as your result.',
 }
 
-/** 支持融合的内置预设列表（按宿主显示顺序排列）。 */
-export const PRESETS = ['standard', 'chat', 'ptc', 'cordis', 'minimal']
+/** 支持融合的内置预设列表（对齐 DSH 0.4.1+ 宿主显示顺序，末尾保留旧版宿主 cordis 兼容）。 */
+export const PRESETS = ['ptc', 'chat', 'standard', 'minimal', 'cordis']
 
 /** 兼容旧版宿主（无 chat 预设）或无预设表 profile 时的基础预设列表。 */
-export const LEGACY_PRESETS = ['standard', 'ptc', 'cordis', 'minimal']
+export const LEGACY_PRESETS = ['ptc', 'standard', 'minimal', 'cordis']
 
 /** 各内置预设的融合策略：是否附加 Plan / PTC 边界注释，以及是否属于 complete 完整人设预设。 */
 export const PRESET_RULES = {

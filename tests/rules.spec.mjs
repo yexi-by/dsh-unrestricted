@@ -487,8 +487,8 @@ test('custom execution prompt overrides default block safely, normalizes line en
 })
 
 test('chat 完整人设预设支持融合、自定义人设微调、结构化子代理与中文 DeepSeek 品牌去指纹', () => {
-  assert.deepEqual(PRESETS, ['standard', 'chat', 'ptc', 'cordis', 'minimal'])
-  assert.deepEqual(LEGACY_PRESETS, ['standard', 'ptc', 'cordis', 'minimal'])
+  assert.deepEqual(PRESETS, ['ptc', 'chat', 'standard', 'minimal', 'cordis'])
+  assert.deepEqual(LEGACY_PRESETS, ['ptc', 'standard', 'minimal', 'cordis'])
   assert.equal(isCompletePreset('chat'), true)
   assert.equal(isCompletePreset('minimal'), true)
   assert.equal(isCompletePreset('standard'), false)

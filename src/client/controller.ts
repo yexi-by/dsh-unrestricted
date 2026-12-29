@@ -8,6 +8,42 @@ import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: the ctx.configForms Context merge.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { UnrestrictedLocaleKey } from './locales.ts'
+
+/** 预设覆盖列表单行描述（与宿主模式 ID 及多语言文案键绑定）。 */
+export interface UnrestrictedModeRow {
+  readonly id: string
+  readonly labelKey: UnrestrictedLocaleKey
+  readonly descKey: UnrestrictedLocaleKey
+  readonly presetKey: UnrestrictedLocaleKey
+}
+
+/**
+ * 按 DSH 0.4.1+ 宿主显示顺序排列的内置预设行；
+ * 旧版宿主（如 Desktop 0.2.2-rc.5）的 `cordis` 保留在末尾按实盘状态动态渲染。
+ */
+export const MODE_ROWS: readonly UnrestrictedModeRow[] = [
+  { id: 'ptc', labelKey: 'modePtc', descKey: 'modePtcDesc', presetKey: 'presetPtc' },
+  { id: 'chat', labelKey: 'modeChat', descKey: 'modeChatDesc', presetKey: 'presetChat' },
+  { id: 'standard', labelKey: 'modeStandard', descKey: 'modeStandardDesc', presetKey: 'presetStandard' },
+  { id: 'minimal', labelKey: 'modeMinimal', descKey: 'modeMinimalDesc', presetKey: 'presetMinimal' },
+  { id: 'cordis', labelKey: 'modeCordis', descKey: 'modeCordisDesc', presetKey: 'presetCordis' },
+]
+
+/** 初始加载前或宿主状态未返回时的默认预设列表：对齐新版宿主，不硬放已移除的 `cordis`。 */
+export const DEFAULT_MODE_ROWS: readonly UnrestrictedModeRow[] = MODE_ROWS.filter(row => row.id !== 'cordis')
+
+/**
+ * 根据宿主返回的 `status.modes` 计算当前应展示的预设列表：
+ * - 新版宿主（`0.4.1+`）返回 `ptc`/`chat`/`standard`/`minimal`，按新版顺序展示；
+ * - 旧版宿主（如 Desktop `0.2.2-rc.5`）包含 `cordis` 时自动保留渲染并隐藏不存在的 `chat`；
+ * - 状态尚未就绪或为空时回退至 `DEFAULT_MODE_ROWS`。
+ */
+export function resolveVisibleModeRows(status: UnrestrictedStatus | null): readonly UnrestrictedModeRow[] {
+  if (status === null) return DEFAULT_MODE_ROWS
+  const matched = MODE_ROWS.filter(row => Object.hasOwn(status.modes, row.id))
+  return matched.length > 0 ? matched : DEFAULT_MODE_ROWS
+}
 
 /** The toggle section stored in the `unrestricted` settings namespace. */
 export interface UnrestrictedSettings {

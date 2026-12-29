@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createUnrestrictedController } from '../src/client/controller.ts'
+import {
+  DEFAULT_MODE_ROWS,
+  MODE_ROWS,
+  createUnrestrictedController,
+  resolveVisibleModeRows,
+} from '../src/client/controller.ts'
+import { en, ja, zh } from '../src/client/locales.ts'
 
 const settle = () => new Promise(setImmediate)
 const DEFAULT_PROMPT = '## Default execution contract'
@@ -242,17 +248,17 @@ test('缺少 settings.unset 时重置自定义提示词回退为空串，写入�
 test('支持 5 预设（含 chat）状态同步与预览加载，并兼容旧宿主 4 预设模式映射', async () => {
   const f = await fixture()
   const updating = f.face.refresh()
-  f.answer(f.take('status'), status('0.2.19', true, {
+  f.answer(f.take('status'), status('0.2.22', true, {
     modes: {
-      standard: { state: 'active', issues: [] },
-      chat: { state: 'active', issues: [] },
       ptc: { state: 'active', issues: [] },
-      cordis: { state: 'active', issues: [] },
+      chat: { state: 'active', issues: [] },
+      standard: { state: 'active', issues: [] },
       minimal: { state: 'active', issues: [] },
+      cordis: { state: 'active', issues: [] },
     },
   }))
   await updating
-  assert.deepEqual(Object.keys(f.view().status.modes), ['standard', 'chat', 'ptc', 'cordis', 'minimal'])
+  assert.deepEqual(Object.keys(f.view().status.modes), ['ptc', 'chat', 'standard', 'minimal', 'cordis'])
 
   const chatPreview = f.face.loadPreview('chat')
   const request = f.take('preview')
@@ -261,4 +267,50 @@ test('支持 5 预设（含 chat）状态同步与预览加载，并兼容旧宿
   await chatPreview
   assert.equal(f.view().previews.chat.status, 'ready')
   assert.equal(f.view().previews.chat.preview.text, 'chat fused prompt')
+})
+
+test('前端模式列表顺序、默认隐藏 cordis 与双端动态渲染及中英日三语词典完整一致', () => {
+  // 默认列表对齐 0.4.1+ 顺序，不硬放已移除的 cordis
+  assert.deepEqual(DEFAULT_MODE_ROWS.map(row => row.id), ['ptc', 'chat', 'standard', 'minimal'])
+  assert.deepEqual(MODE_ROWS.map(row => row.id), ['ptc', 'chat', 'standard', 'minimal', 'cordis'])
+  assert.deepEqual(resolveVisibleModeRows(null).map(row => row.id), ['ptc', 'chat', 'standard', 'minimal'])
+
+  // DSH 0.4.1+ Web：仅返回 ptc / chat / standard / minimal
+  assert.deepEqual(
+    resolveVisibleModeRows(status('0.2.22', true, {
+      modes: {
+        ptc: { state: 'active', issues: [] },
+        chat: { state: 'active', issues: [] },
+        standard: { state: 'active', issues: [] },
+        minimal: { state: 'active', issues: [] },
+      },
+    })).map(row => row.id),
+    ['ptc', 'chat', 'standard', 'minimal'],
+  )
+
+  // 旧版 Desktop 0.2.2-rc.5：无 chat，含 cordis，动态保留 cordis 文案并隐藏 chat
+  assert.deepEqual(
+    resolveVisibleModeRows(status('0.2.22', true, {
+      modes: {
+        standard: { state: 'active', issues: [] },
+        ptc: { state: 'active', issues: [] },
+        cordis: { state: 'active', issues: [] },
+        minimal: { state: 'active', issues: [] },
+      },
+    })).map(row => row.id),
+    ['ptc', 'standard', 'minimal', 'cordis'],
+  )
+
+  // 中英日三语字典键集完全一致且对齐上游 ui-agent-preset 术语
+  const zhKeys = Object.keys(zh).sort()
+  assert.deepEqual(Object.keys(en).sort(), zhKeys)
+  assert.deepEqual(Object.keys(ja).sort(), zhKeys)
+  assert.equal(zh.modePtc, '智能体模式')
+  assert.equal(zh.modeChat, '聊天模式')
+  assert.equal(zh.modeStandard, '传统模式')
+  assert.equal(zh.modeMinimal, '极简模式')
+  assert.equal(en.modePtc, 'Agent Mode')
+  assert.equal(en.modeStandard, 'Legacy Mode')
+  assert.equal(ja.modePtc, 'エージェントモード')
+  assert.equal(ja.modeStandard, 'レガシーモード')
 })

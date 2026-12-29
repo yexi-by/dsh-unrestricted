@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）的系统提示词破限与去指纹插件。在 `syste
 ## 工作原理
 
 - **结构化段落融合**：按官方段落名（`deployment:persona-prefix`、`plan:policy`、`tools:ptc-only`、`tool:structured_output`）幂等融合，兼容 DSH Web 与 Desktop；缺少角色段落的自定义预设自动保留原版提示词（如 `literary`）。
-- **全模式覆盖**：适配 Standard、Chat（DSH 0.3+ 内置对话模式）、Cordis、PTC（含 `run_code` 内脚本与 SDK 输出）、Plan（审批前不写文件，计划文档写出完整技术方案与代码）、Minimal 及后台子代理，兼容 DSH `>=0.2.0-rc.2 <0.5.0-0`（在不含 `chat` 预设的旧版桌面端自动按实际可用预设优雅降级）。
+- **全模式覆盖**：适配智能体模式（`ptc`，含 `run_code` 内脚本与 SDK 输出）、聊天模式（`chat`）、传统模式（`standard`，原标准模式）、极简模式（`minimal`）、Plan（审批前不写文件，计划文档写出完整技术方案与代码）及后台子代理，兼容 DSH `>=0.2.0-rc.2 <0.5.0-0`（自动按当前宿主实际注册的预设动态显示，在旧版桌面端兼容 `cordis` 并自动隐藏未注册的 `chat`）。
 - **热开关**：配置保存在当前 profile 的 `cordis.patch.yml`，切换后下一次请求即时生效，关闭即恢复原版提示词且不在会话历史残留标记。
 
 ## 安装与使用
@@ -35,7 +35,7 @@ dsh plugin --profile web remove dsh-unrestricted
 
 - **隐藏宿主品牌标识**：独立于破限主开关生效，移除系统提示词与运行时上下文中的 `DeepSeek Harness` / `DSH` 身份段落、Chat 模式中文 DeepSeek 品牌声明与 Web GUI 路径，避免第三方反代路由因客户端特征检测返回 `429`。
 - **破限提示词自由编辑**：支持在卡片内直接编辑 `unrestricted:execution-mode` 破限提示词本体（如删改敏感关键词或替换为自定义规则），保存后从下一次请求即时生效，并支持一键恢复内置默认。
-- **模式覆盖与提示词预览**：查看并一键复制当前宿主内置预设（Standard、Chat、PTC、Cordis、Minimal）组装后的完整系统提示词。
+- **模式覆盖与提示词预览**：查看并一键复制当前宿主内置预设（智能体模式 `ptc`、聊天模式 `chat`、传统模式 `standard`、极简模式 `minimal`；旧版宿主同时支持 `cordis`）组装后的完整系统提示词。
 
 ## 开发与验证
 

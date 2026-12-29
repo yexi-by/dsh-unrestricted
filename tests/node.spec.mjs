@@ -288,7 +288,7 @@ test('旧版宿主（无 chat 预设，模拟 Desktop 0.2.2-rc.5）自动隐藏 
 
   const statusRes = await host.callRpc('status')
   assert.equal(statusRes.ok, true)
-  assert.deepEqual(Object.keys(statusRes.value.modes), ['standard', 'ptc', 'cordis', 'minimal'])
+  assert.deepEqual(Object.keys(statusRes.value.modes), ['ptc', 'standard', 'minimal', 'cordis'])
   assert.equal(statusRes.value.modes.chat, undefined)
 
   const chatPreview = await host.callRpc('preview', { presetId: 'chat' })
@@ -326,7 +326,7 @@ test('新版宿主（含 chat 预设与 Volatile personaPrefix）支持独立去
 
   const statusRes = await host.callRpc('status')
   assert.equal(statusRes.ok, true)
-  assert.deepEqual(Object.keys(statusRes.value.modes), ['standard', 'chat', 'ptc', 'cordis', 'minimal'])
+  assert.deepEqual(Object.keys(statusRes.value.modes), ['ptc', 'chat', 'standard', 'minimal', 'cordis'])
 
   const chatAgent = host.createAgent('s-chat', 'chat')
   const stdAgent = host.createAgent('s-std', 'standard')
@@ -377,4 +377,33 @@ test('新版宿主（含 chat 预设与 Volatile personaPrefix）支持独立去
   await settle()
   const restoredChat = await host.systemPrompt.assemble({ agent: chatAgent, scope: chatAgent })
   assert.equal(restoredChat.sections[0].text, ANCHORS.personaChat)
+})
+
+test('DSH 0.4.1+ 宿主（移除 cordis 预设、默认 ptc）自动隐藏 cordis 并优雅拒绝 cordis 预览', async (t) => {
+  const host = createHostHarness({
+    presets: [
+      { id: 'ptc', sections: [{ name: 'deployment:persona-prefix', order: 0, text: ANCHORS.personaStandard }] },
+      { id: 'chat', sections: [{ name: 'deployment:persona-prefix', order: 0, complete: true, text: ANCHORS.personaChat }] },
+      { id: 'standard', sections: [{ name: 'deployment:persona-prefix', order: 0, text: ANCHORS.personaStandard }] },
+      { id: 'minimal', sections: [{ name: 'deployment:persona-prefix', order: 0, complete: true, text: ANCHORS.personaMinimal }] },
+    ],
+    initialConfig: { enabled: true },
+    volatileConfig: true,
+  })
+  t.after(() => host.dispose())
+
+  const statusRes = await host.callRpc('status')
+  assert.equal(statusRes.ok, true)
+  assert.deepEqual(Object.keys(statusRes.value.modes), ['ptc', 'chat', 'standard', 'minimal'])
+  assert.equal(statusRes.value.modes.cordis, undefined)
+
+  const cordisPreview = await host.callRpc('preview', { presetId: 'cordis' })
+  assert.equal(cordisPreview.ok, true)
+  assert.equal(cordisPreview.value.available, false)
+  assert.equal(cordisPreview.value.errorCode, 'unsupported-preset')
+
+  // 历史 cordis 会话由宿主通过别名映射为 standard 后，仍正常执行破限融合。
+  const aliasedAgent = host.createAgent('s-cordis-alias', 'standard')
+  const assembled = await host.systemPrompt.assemble({ agent: aliasedAgent, scope: aliasedAgent })
+  assert.ok(assembled.sections.some(section => section.name === 'unrestricted:execution-mode'))
 })
